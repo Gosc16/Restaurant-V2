@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RestaurantV2 POS Offline</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <section class="login-screen" id="loginScreen">
+    <div class="login-card">
+      <div class="brand login-brand">
+        <span class="brand-mark">RV2</span>
+        <div>
+          <strong>RestaurantV2</strong>
+          <small>Inicio de sesion</small>
+        </div>
+      </div>
+      <form class="login-form" id="loginForm">
+        <label>
+          Usuario
+          <select id="loginUserSelect"></select>
+        </label>
+        <label>
+          PIN
+          <input id="loginPin" type="password" inputmode="numeric" placeholder="PIN">
+        </label>
+        <button class="primary-btn wide" type="submit">Ingresar</button>
+      </form>
+    </div>
+  </section>
+
+  <div class="app-shell hidden" id="appShell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">RV2</span>
+        <div>
+          <strong>RestaurantV2</strong>
+          <small>POS offline</small>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Vistas">
+        <button class="nav-tab active" data-view="operacion">Operacion</button>
+        <button class="nav-tab" data-view="cocina">Cocina</button>
+        <button class="nav-tab" data-view="menu">Menu</button>
+        <button class="nav-tab" data-view="inventario">Inventario</button>
+        <button class="nav-tab" data-view="caja">Caja</button>
+        <button class="nav-tab" data-view="resumen">Resumen</button>
+        <button class="nav-tab" data-view="config">Config</button>
+      </nav>
+
+      <section class="status-panel role-panel">
+        <label>
+          Usuario activo
+          <select id="userSelect"></select>
+        </label>
+        <div class="active-role-card">
+          <span class="eyebrow">Rol asignado</span>
+          <strong id="currentRoleLabel">Mozo</strong>
+          <small id="currentRoleMeta">El rol depende del usuario.</small>
+        </div>
+      </section>
+
+      <section class="status-panel">
+        <span class="eyebrow">Caja</span>
+        <strong id="cashStatus">Sin abrir</strong>
+        <small id="cashMeta">Abre caja para empezar ventas.</small>
+      </section>
+
+      <section class="status-panel compact">
+        <span class="eyebrow">Hoy</span>
+        <div class="metric-row">
+          <span>Vendido</span>
+          <strong id="todaySales">S/ 0.00</strong>
+        </div>
+        <div class="metric-row">
+          <span>Pedidos</span>
+          <strong id="todayOrders">0</strong>
+        </div>
+      </section>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div>
+          <span class="eyebrow" id="currentDate"></span>
+          <h1 id="viewTitle">Operacion</h1>
+        </div>
+        <div class="top-actions">
+          <button class="ghost-btn" id="logoutBtn">Cerrar sesion</button>
+          <button class="ghost-btn" id="seedBtn">Datos demo</button>
+          <button class="primary-btn" id="quickCashBtn">Abrir caja</button>
+        </div>
+      </header>
+
+      <section class="view active" id="view-operacion">
+        <div class="operation-grid">
+          <section class="panel tables-panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Salon</span>
+                <h2>Mesas</h2>
+              </div>
+              <button class="icon-btn" id="addTableBtn" title="Agregar mesa">+</button>
+            </div>
+            <div class="tables-grid" id="tablesGrid"></div>
+          </section>
+
+          <section class="panel order-panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Comanda</span>
+                <h2 id="selectedTableTitle">Selecciona una mesa</h2>
+              </div>
+              <div class="header-actions">
+                <button class="secondary-btn" id="openOrderMenuBtn">Tomar pedido</button>
+                <button class="secondary-btn" id="newOrderBtn">Nueva comanda</button>
+              </div>
+            </div>
+
+            <div class="status-line" id="orderStatusMeta">
+              <span class="status-badge muted">Sin comanda</span>
+            </div>
+
+            <div class="order-meta-grid">
+              <label>
+                Cliente
+                <input id="orderCustomerName" list="customerOptions" placeholder="Nombre del cliente">
+                <datalist id="customerOptions"></datalist>
+              </label>
+              <label>
+                Tipo de pedido
+                <select id="orderType">
+                  <option value="salon">Salon</option>
+                  <option value="takeaway">Para llevar</option>
+                  <option value="delivery">Delivery</option>
+                </select>
+              </label>
+              <label class="delivery-control">
+                Estado delivery
+                <select id="deliveryStatus">
+                  <option value="pending">Pendiente</option>
+                  <option value="preparing">Preparando</option>
+                  <option value="sent">En reparto</option>
+                  <option value="delivered">Entregado</option>
+                </select>
+              </label>
+              <button class="secondary-btn" id="printDeliveryTicketBtn">Ticket delivery</button>
+            </div>
+
+            <div class="order-state-actions">
+              <button class="secondary-btn" id="sendKitchenBtn">Enviar a cocina</button>
+              <button class="secondary-btn" id="markReadyBtn">Marcar listo</button>
+              <button class="secondary-btn" id="markServedBtn">Marcar servido</button>
+              <button class="danger-btn" id="cancelOrderBtn">Anular</button>
+            </div>
+
+            <div class="order-list" id="orderItems"></div>
+
+            <div class="order-total">
+              <span>Total</span>
+              <strong id="orderTotal">S/ 0.00</strong>
+            </div>
+            <button class="primary-btn wide" id="goCheckoutBtn">Ir a caja para cobrar</button>
+          </section>
+
+          <section class="panel account-tools-panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Cuenta</span>
+                <h2>Acciones secundarias</h2>
+              </div>
+            </div>
+
+            <div class="account-actions">
+              <button class="secondary-btn" id="moveOrderBtn">Mover mesa</button>
+              <button class="secondary-btn" id="mergeOrderBtn">Unir cuenta</button>
+            </div>
+
+            <div class="split-box" id="splitBox">
+              <div class="split-head">
+                <div>
+                  <span class="eyebrow">Separar cuenta</span>
+                  <strong>Cobro parcial por productos</strong>
+                </div>
+                <button class="ghost-btn" id="clearSplitBtn">Limpiar</button>
+              </div>
+              <div class="split-items" id="splitItems"></div>
+              <div class="split-total">
+                <span>Subtotal separado</span>
+                <strong id="splitTotal">S/ 0.00</strong>
+              </div>
+              <div class="split-payments">
+                <label>
+                  Metodo
+                  <select id="splitPaymentMethod">
+                    <option value="efectivo">Efectivo</option>
+                    <option value="tarjeta">Tarjeta</option>
+                    <option value="yape">Yape / Plin</option>
+                    <option value="mixto">Mixto</option>
+                  </select>
+                </label>
+                <label>
+                  Recibido
+                  <input id="splitAmountReceived" type="number" min="0" step="0.10" placeholder="0.00">
+                </label>
+                <div class="change-display">
+                  <span>Vuelto parcial</span>
+                  <strong id="splitChangeDue">S/ 0.00</strong>
+                </div>
+                <button class="primary-btn wide" id="chargeSplitBtn">Cobrar cuenta separada</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-cocina">
+        <div class="kitchen-layout">
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Preparacion</span>
+                <h2>Comandas en cocina</h2>
+              </div>
+            </div>
+            <div class="kitchen-board" id="kitchenBoard"></div>
+          </section>
+
+          <section class="panel">
+            <span class="eyebrow">Control</span>
+            <h2>Resumen de cocina</h2>
+            <div class="report-cards" id="kitchenStats"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-menu">
+        <div class="two-column">
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Administracion</span>
+                <h2>Agregar producto</h2>
+              </div>
+            </div>
+            <form class="form-grid" id="productForm">
+              <label>
+                Nombre
+                <input id="productName" required placeholder="Ej. Lomo saltado">
+              </label>
+              <label>
+                Precio
+                <input id="productPrice" required type="number" min="0.10" step="0.10" placeholder="0.00">
+              </label>
+              <label>
+                Categoria
+                <input id="productCategory" required placeholder="Ej. Platos">
+              </label>
+              <label>
+                Tipo
+                <select id="productType">
+                  <option value="fixed">Menu fijo</option>
+                  <option value="daily">Menu del dia</option>
+                </select>
+              </label>
+              <label>
+                Control de stock
+                <select id="productTrackStock">
+                  <option value="yes">Controlar stock</option>
+                  <option value="unlimited">Stock ilimitado</option>
+                  <option value="no">Sin control</option>
+                </select>
+              </label>
+              <label>
+                Stock inicial
+                <input id="productStock" type="number" min="0" step="1" placeholder="0">
+              </label>
+              <label>
+                Stock minimo
+                <input id="productMinStock" type="number" min="0" step="1" placeholder="0">
+              </label>
+              <button class="primary-btn" type="submit">Guardar producto</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Catalogo</span>
+                <h2>Productos</h2>
+              </div>
+            </div>
+            <div class="data-list" id="productList"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-inventario">
+        <div class="inventory-layout">
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Stock</span>
+                <h2>Estado de inventario</h2>
+              </div>
+            </div>
+            <div class="report-cards" id="inventoryCards"></div>
+            <div class="data-list inventory-list" id="inventoryList"></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Movimiento</span>
+                <h2>Ajustar stock</h2>
+              </div>
+            </div>
+            <form class="form-grid" id="inventoryMovementForm">
+              <label>
+                Producto
+                <select id="inventoryProduct"></select>
+              </label>
+              <label>
+                Tipo
+                <select id="inventoryMovementType">
+                  <option value="in">Ingreso</option>
+                  <option value="out">Salida / merma</option>
+                  <option value="set">Ajuste exacto</option>
+                </select>
+              </label>
+              <label>
+                Cantidad
+                <input id="inventoryMovementQty" type="number" min="0" step="1" placeholder="0">
+              </label>
+              <label>
+                Motivo
+                <input id="inventoryMovementReason" placeholder="Ej. compra, merma, conteo">
+              </label>
+              <button class="primary-btn" type="submit">Registrar movimiento</button>
+            </form>
+            <form class="form-grid price-change-form" id="priceChangeForm">
+              <label>
+                Producto
+                <select id="priceProduct"></select>
+              </label>
+              <label>
+                Nuevo precio
+                <input id="priceNewValue" type="number" min="0.10" step="0.10" placeholder="0.00">
+              </label>
+              <button class="secondary-btn" type="submit">Cambiar precio</button>
+            </form>
+          </section>
+
+          <section class="panel inventory-history-panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Historial</span>
+                <h2>Ultimos movimientos</h2>
+              </div>
+            </div>
+            <div class="data-list" id="inventoryMovementsList"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-caja">
+        <div class="two-column">
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Cobro</span>
+                <h2>Comanda seleccionada</h2>
+              </div>
+            </div>
+            <div class="cash-orders-list" id="cashOrdersList"></div>
+            <div class="cash-checkout-meta" id="cashCheckoutMeta"></div>
+            <div class="account-actions">
+              <button class="secondary-btn" id="cashMoveOrderBtn">Mover mesa</button>
+              <button class="secondary-btn" id="cashMergeOrderBtn">Unir cuenta</button>
+              <button class="danger-btn" id="cashCancelOrderBtn">Anular comanda</button>
+            </div>
+            <div class="split-box" id="cashSplitBox">
+              <div class="split-head">
+                <div>
+                  <span class="eyebrow">Separar cuenta</span>
+                  <strong>Cobro parcial por productos</strong>
+                </div>
+                <button class="ghost-btn" id="cashClearSplitBtn">Limpiar</button>
+              </div>
+              <div class="split-items" id="cashSplitItems"></div>
+              <div class="split-total">
+                <span>Subtotal separado</span>
+                <strong id="cashSplitTotal">S/ 0.00</strong>
+              </div>
+              <div class="split-payments">
+                <label>
+                  Metodo
+                  <select id="cashSplitPaymentMethod">
+                    <option value="efectivo">Efectivo</option>
+                    <option value="tarjeta">Tarjeta</option>
+                    <option value="yape">Yape / Plin</option>
+                    <option value="mixto">Mixto</option>
+                  </select>
+                </label>
+                <label>
+                  Recibido
+                  <input id="cashSplitAmountReceived" type="number" min="0" step="0.10" placeholder="0.00">
+                </label>
+                <div class="change-display">
+                  <span>Vuelto parcial</span>
+                  <strong id="cashSplitChangeDue">S/ 0.00</strong>
+                </div>
+                <button class="primary-btn wide" id="cashChargeSplitBtn">Cobrar cuenta separada</button>
+              </div>
+            </div>
+            <div class="checkout-box">
+              <label>
+                Metodo
+                <select id="paymentMethod">
+                  <option value="efectivo">Efectivo</option>
+                  <option value="tarjeta">Tarjeta</option>
+                  <option value="yape">Yape / Plin</option>
+                  <option value="mixto">Mixto</option>
+                </select>
+              </label>
+              <label>
+                Recibido
+                <input id="amountReceived" type="number" min="0" step="0.10" placeholder="0.00">
+              </label>
+              <label>
+                Descuento
+                <input id="orderDiscount" type="number" min="0" step="0.10" placeholder="0.00">
+              </label>
+              <div class="change-display">
+                <span>Vuelto</span>
+                <strong id="changeDue">S/ 0.00</strong>
+              </div>
+              <button class="primary-btn wide" id="chargeBtn">Cobrar pedido</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Movimientos</span>
+                <h2>Ingresos y egresos</h2>
+              </div>
+            </div>
+            <form class="form-grid" id="cashMovementForm">
+              <label>
+                Tipo
+                <select id="movementType">
+                  <option value="income">Ingreso</option>
+                  <option value="expense">Egreso</option>
+                </select>
+              </label>
+              <label>
+                Monto
+                <input id="movementAmount" type="number" min="0.10" step="0.10" placeholder="0.00">
+              </label>
+              <label>
+                Concepto
+                <input id="movementReason" placeholder="Ej. compra de insumos">
+              </label>
+              <button class="secondary-btn" type="submit">Registrar movimiento</button>
+            </form>
+            <div class="data-list" id="cashMovementsList"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-resumen">
+        <div class="summary-grid">
+          <section class="panel">
+            <span class="eyebrow">Ventas</span>
+            <h2>Resumen del dia</h2>
+            <div class="report-cards" id="reportCards"></div>
+          </section>
+          <section class="panel">
+            <span class="eyebrow">Caja</span>
+            <h2>Apertura y cierre</h2>
+            <div class="data-list" id="cashSessionReport"></div>
+          </section>
+          <section class="panel">
+            <span class="eyebrow">Ranking</span>
+            <h2>Productos mas vendidos</h2>
+            <div class="data-list" id="topProducts"></div>
+          </section>
+          <section class="panel">
+            <span class="eyebrow">Pagos</span>
+            <h2>Metodos usados</h2>
+            <div class="data-list" id="paymentBreakdown"></div>
+          </section>
+          <section class="panel">
+            <span class="eyebrow">Canales</span>
+            <h2>Tipos de pedido</h2>
+            <div class="data-list" id="orderTypeReport"></div>
+          </section>
+          <section class="panel">
+            <span class="eyebrow">Comprobantes</span>
+            <h2>Tickets recientes</h2>
+            <div class="data-list" id="recentTickets"></div>
+          </section>
+          <section class="panel">
+            <span class="eyebrow">Horas</span>
+            <h2>Ventas por hora</h2>
+            <div class="bar-list" id="hourlySales"></div>
+          </section>
+          <section class="panel">
+            <span class="eyebrow">Caja</span>
+            <h2>Movimientos del dia</h2>
+            <div class="data-list" id="cashMovementReport"></div>
+          </section>
+          <section class="panel">
+            <span class="eyebrow">Control</span>
+            <h2>Anulaciones y descuentos</h2>
+            <div class="data-list" id="exceptionsReport"></div>
+          </section>
+          <section class="panel">
+            <span class="eyebrow">Inventario</span>
+            <h2>Alertas de stock</h2>
+            <div class="data-list" id="stockAlertsReport"></div>
+          </section>
+          <section class="panel">
+            <span class="eyebrow">Personal</span>
+            <h2>Ventas por usuario</h2>
+            <div class="data-list" id="userSalesReport"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-config">
+        <div class="config-grid">
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Negocio</span>
+                <h2>Datos para tickets</h2>
+              </div>
+            </div>
+            <form class="form-grid" id="businessForm">
+              <label>
+                Nombre comercial
+                <input id="businessName" placeholder="Ej. RestaurantV2">
+              </label>
+              <label>
+                RUC
+                <input id="businessRuc" placeholder="Opcional">
+              </label>
+              <label>
+                Direccion
+                <input id="businessAddress" placeholder="Direccion del local">
+              </label>
+              <label>
+                Telefono
+                <input id="businessPhone" placeholder="Telefono o WhatsApp">
+              </label>
+              <button class="primary-btn" type="submit">Guardar datos</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Salon</span>
+                <h2>Mesas y zonas</h2>
+              </div>
+            </div>
+            <form class="form-grid" id="tableForm">
+              <label>
+                Nombre de mesa
+                <input id="configTableName" placeholder="Ej. Mesa 7">
+              </label>
+              <label>
+                Zona
+                <input id="configTableZone" placeholder="Ej. Salon, Terraza, Barra">
+              </label>
+              <button class="secondary-btn" type="submit">Agregar mesa</button>
+            </form>
+            <div class="data-list" id="configTablesList"></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Acceso</span>
+                <h2>Roles simples</h2>
+              </div>
+            </div>
+            <div class="role-matrix">
+              <div class="role-card">
+                <strong>Admin</strong>
+                <span>Configura, vende, ve caja y reportes.</span>
+              </div>
+              <div class="role-card">
+                <strong>Cajero</strong>
+                <span>Abre/cierra caja, cobra y revisa resumen.</span>
+              </div>
+              <div class="role-card">
+                <strong>Mozo</strong>
+                <span>Toma pedidos, mueve mesas y envia a cocina.</span>
+              </div>
+              <div class="role-card">
+                <strong>Cocina</strong>
+                <span>Gestiona comandas en preparacion.</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Permisos</span>
+                <h2>Accesos por rol</h2>
+              </div>
+            </div>
+            <form class="role-access-editor" id="roleAccessForm">
+              <label>
+                Rol
+                <select id="roleAccessRole">
+                  <option value="admin">Admin</option>
+                  <option value="cashier">Cajero</option>
+                  <option value="waiter">Mozo</option>
+                  <option value="kitchen">Cocina</option>
+                </select>
+              </label>
+              <div>
+                <span class="eyebrow">Vistas</span>
+                <div class="permission-grid" id="roleViewsList"></div>
+              </div>
+              <div>
+                <span class="eyebrow">Acciones</span>
+                <div class="permission-grid" id="roleActionsList"></div>
+              </div>
+              <button class="secondary-btn" type="submit">Guardar permisos</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Personal</span>
+                <h2>Usuarios del sistema</h2>
+              </div>
+            </div>
+            <form class="form-grid user-form" id="userForm">
+              <label>
+                Nombre
+                <input id="userName" placeholder="Ej. Maria - Caja">
+              </label>
+              <label>
+                Rol
+                <select id="userRole">
+                  <option value="admin">Admin</option>
+                  <option value="cashier">Cajero</option>
+                  <option value="waiter">Mozo</option>
+                  <option value="kitchen">Cocina</option>
+                </select>
+              </label>
+              <label>
+                PIN
+                <input id="userPin" type="password" inputmode="numeric" placeholder="Ej. 1234">
+              </label>
+              <button class="secondary-btn" type="submit">Agregar usuario</button>
+            </form>
+            <div class="data-list" id="usersList"></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Seguridad</span>
+                <h2>Clave de administrador</h2>
+              </div>
+            </div>
+            <form class="form-grid" id="securityForm">
+              <label>
+                PIN Admin
+                <input id="adminPin" type="password" inputmode="numeric" placeholder="1234">
+              </label>
+              <button class="secondary-btn" type="submit">Guardar PIN</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Clientes</span>
+                <h2>Nombres frecuentes</h2>
+              </div>
+            </div>
+            <form class="form-grid" id="customerForm">
+              <label>
+                Nombre del cliente
+                <input id="customerNameInput" placeholder="Ej. Carlos">
+              </label>
+              <button class="secondary-btn" type="submit">Agregar cliente</button>
+            </form>
+            <div class="data-list" id="customersList"></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Reservas</span>
+                <h2>Agenda simple</h2>
+              </div>
+            </div>
+            <form class="form-grid reservation-form" id="reservationForm">
+              <label>
+                Cliente
+                <input id="reservationCustomerName" list="customerOptions" placeholder="Nombre del cliente">
+              </label>
+              <label>
+                Mesa
+                <select id="reservationTable"></select>
+              </label>
+              <label>
+                Fecha
+                <input id="reservationDate" type="date">
+              </label>
+              <label>
+                Hora
+                <input id="reservationTime" type="time">
+              </label>
+              <label class="wide">
+                Nota
+                <input id="reservationNotes" placeholder="Opcional">
+              </label>
+              <button class="secondary-btn" type="submit">Agregar reserva</button>
+            </form>
+            <div class="data-list" id="reservationsList"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="app-modal hidden" id="appModal" aria-hidden="true">
+    <div class="app-modal-backdrop" id="appModalBackdrop"></div>
+    <section class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle">
+      <form id="appDialogForm">
+        <span class="eyebrow" id="appDialogEyebrow">Aviso</span>
+        <h2 id="appDialogTitle">Confirmar accion</h2>
+        <p id="appDialogMessage"></p>
+        <label class="hidden" id="appDialogInputWrap">
+          <span id="appDialogInputLabel">Dato</span>
+          <input id="appDialogInput">
+        </label>
+        <label class="hidden" id="appDialogSelectWrap">
+          <span id="appDialogSelectLabel">Opcion</span>
+          <select id="appDialogSelect"></select>
+        </label>
+        <div class="dialog-actions">
+          <button class="ghost-btn" type="button" id="appDialogCancel">Cancelar</button>
+          <button class="primary-btn" type="submit" id="appDialogConfirm">Aceptar</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div class="order-menu-modal hidden" id="orderMenuModal" aria-hidden="true">
+    <div class="app-modal-backdrop" id="orderMenuBackdrop"></div>
+    <section class="order-menu-dialog" role="dialog" aria-modal="true" aria-label="Tomar pedido">
+      <div class="order-menu-head">
+        <div>
+          <span class="eyebrow">Tomar pedido</span>
+          <h2 id="orderMenuTitle">Mesa</h2>
+          <small id="orderMenuMeta"></small>
+        </div>
+        <button class="ghost-btn" id="closeOrderMenuBtn">Volver</button>
+      </div>
+      <div class="order-menu-tools">
+        <input id="orderMenuSearch" placeholder="Buscar producto">
+        <div class="menu-category-chips" id="orderMenuCategories"></div>
+      </div>
+      <div class="order-menu-layout">
+        <div class="order-menu-products" id="orderMenuProducts"></div>
+        <aside class="order-menu-summary">
+          <span class="eyebrow">Comanda actual</span>
+          <div id="orderMenuSummary"></div>
+          <button class="secondary-btn wide" id="orderMenuSendKitchenBtn">Enviar a cocina</button>
+          <button class="primary-btn wide" id="finishOrderMenuBtn">Finalizar y volver</button>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+  <div class="ticket-modal hidden" id="ticketModal" aria-hidden="true">
+    <div class="ticket-backdrop" id="ticketBackdrop"></div>
+    <section class="ticket-dialog" role="dialog" aria-modal="true" aria-label="Ticket">
+      <div class="ticket-actions no-print">
+        <button class="ghost-btn" id="closeTicketBtn">Cerrar</button>
+        <button class="secondary-btn" id="printDeliveryCopyBtn">Ticket delivery</button>
+        <button class="primary-btn" id="printTicketBtn">Imprimir</button>
+      </div>
+      <div class="ticket-paper" id="ticketPaper"></div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
